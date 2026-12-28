@@ -195,12 +195,17 @@ async function readCells() {
   for (let i = Math.floor(b.getWest()/sx) - 1; i <= Math.floor(b.getEast()/sx) + 1; i++)
     for (let j = Math.floor(b.getSouth()/sy) - 1; j <= Math.floor(b.getNorth()/sy) + 1; j++) {
       const k = i + "_" + j;
-      if (!cells.has(k) && meta.set.has(k)) { cells.add(k); want.push(k); }
+      if (!cells.has(k) && meta.set.has(k)) want.push(k);
     }
-  if (!want.length) return;
-  const got = await Promise.all(want.slice(0, 160).map(k => fetch(`cells/${k}.json`).then(r => r.json()).catch(() => { cells.delete(k); return []; })));
-  for (const list of got) for (const f of list) { f.properties.g = code(f.properties.v); pzz.push(f); }
-  map.getSource("pzz")?.setData({type:"FeatureCollection", features: pzz});
+  // сначала центр экрана, частями: на телефоне участки видны сразу, а не после всей пачки
+  const c = map.getCenter(), dist = k => { const [i,j] = k.split("_"); return (((+i + .5)*sx - c.lng)*.57)**2 + ((+j + .5)*sy - c.lat)**2; };
+  const take = want.sort((a,b) => dist(a) - dist(b)).slice(0, innerWidth <= 760 ? 48 : 160);
+  for (let n = 0; n < take.length; n += 12) {
+    const part = take.slice(n, n + 12); part.forEach(k => cells.add(k));
+    const got = await Promise.all(part.map(k => fetch(`cells/${k}.json`).then(r => r.json()).catch(() => { cells.delete(k); return []; })));
+    for (const list of got) for (const f of list) { f.properties.g = code(f.properties.v); pzz.push(f); }
+    map.getSource("pzz")?.setData({type:"FeatureCollection", features: pzz});
+  }
 }
 map.on("moveend", () => loadCells());
 
