@@ -8,17 +8,17 @@
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <style>
-:root{--bg:rgba(14,18,28,.86);--line:rgba(255,255,255,.10);--text:#eef2fb;--dim:#97a3bd;--acc:#5b8cff}
+:root{--bg:rgba(14,18,28,.94);--line:rgba(255,255,255,.10);--text:#eef2fb;--dim:#97a3bd;--acc:#5b8cff}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body,#map{height:100%;width:100%;overflow:hidden;background:#0b0f18}
 body{font:14px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif;color:var(--text)}
-.glass{background:var(--bg);border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(18px);box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.glass{background:var(--bg);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.35)}
 #top{position:absolute;left:16px;top:16px;width:380px;padding:16px;z-index:3}
 h1{font-size:19px;letter-spacing:-.2px}
 #what{font-size:12px;margin:0 0 10px;line-height:1.4}#what i{font-style:normal;font-weight:600}
 #menu{display:none}
 label{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:13px;cursor:pointer}label input{width:17px;height:17px;accent-color:var(--acc);flex:none}label i{width:11px;height:11px;border-radius:3px;flex:none}
-#top{max-height:calc(100% - 32px);overflow:auto}#count{color:var(--text)}
+.block label{display:block}#top{max-height:calc(100% - 32px);overflow:auto}#d3{margin-top:8px;font-size:14px;font-weight:600}#count{color:var(--text)}
 #sub{color:var(--dim);font-size:12px;margin:2px 0 12px}
 #q{width:100%;padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--text);font-size:14px;outline:none}
 #q:focus{border-color:var(--acc)}
@@ -76,6 +76,7 @@ a{color:#8fb0ff}
   <div id="sub">Загрузка...</div>
   <input id="q" placeholder="Адрес или кадастровый номер, затем Enter" autocomplete="off">
   <div id="found"></div>
+  <label id="d3"><input type="checkbox" id="b3d" checked>3D вид (объёмы)</label>
   <div class="more">
     <div class="cap">КРТ</div>
     <label><input type="checkbox" data-l="decisions" checked><i style="background:#ff4d6d"></i>Решение принято</label>
@@ -98,7 +99,7 @@ a{color:#8fb0ff}
     <label><input type="checkbox" id="dark" checked>Тёмная карта</label>
     <div id="ref" hidden>
       <div class="row" id="scope"><button class="chip on" data-s="krt">Только в КРТ</button><button class="chip" data-s="home">Где можно жильё</button><button class="chip" data-s="all">Вся Москва</button></div>
-      <div class="row" id="modes"><button class="chip" data-mode="h">Высота</button><button class="chip" data-mode="d">Плотность</button><button class="chip on" data-mode="v">Назначение</button><button class="chip" id="b3d">3D</button></div>
+      <div class="row" id="modes"><button class="chip" data-mode="h">Высота</button><button class="chip" data-mode="d">Плотность</button><button class="chip on" data-mode="v">Назначение</button></div>
     </div>
   </div>
 </div>
@@ -138,7 +139,7 @@ function uses(codes) {
   return Object.keys(groups).sort((a,b) => rank(a) - rank(b))
     .map(g => `<div class="use"><i style="background:${VC[g] || "#6b7280"}"></i><div><b>${VRI[g] || "Иное"}</b><div class="note">${[...groups[g]].join(", ")}</div></div></div>`).join("");
 }
-let scope = "krt", picked = null, marker = null, mode = "v", tilt = false, light = false, paint = "form", meta, cells = new Set(), pzz = [], store = {};
+let scope = "krt", picked = null, marker = null, mode = "v", tilt = true, light = false, paint = "form", meta, cells = new Set(), pzz = [], store = {};
 const on = {pzz:false, decisions:true, plan:true};
 const show_ = {land:true, house:true, private:true, state:true, mixed:true, unknown:true, co:true, cn:true};
 const FORMC = {private:"#34d399", state:"#3b82f6", mixed:"#c084fc", unknown:"#cbd5e1"};
@@ -159,7 +160,11 @@ const code = v => {   // главная группа: жильё, если ра�
 };
 
 const VOL = ["any",["has","h"],["has","d"]];
-const volFilter = () => scope === "krt" ? ["all", VOL, ["has","k"]] : scope === "home" ? ["all", VOL, ["==",["get","g"],"2"]] : VOL;
+const NEAR = 13.5;   // с этого приближения подгружаются правила застройки
+let drawn = "";
+const volFilter = () => !on.pzz ? ["all", VOL, ["in", ["coalesce",["get","k"],0], ["literal", [on.plan ? 1 : -1, on.decisions ? 2 : -1]]]]
+  : scope === "krt" ? ["all", VOL, ["has","k"]] : scope === "home" ? ["all", VOL, ["==",["get","g"],"2"]] : VOL;
+const volColor = () => on.pzz ? color() : ["match", ["get","k"], 2, "#ff4d6d", "#ffb800"];
 const HEIGHT = ["case",["has","h"],["get","h"],["*",["coalesce",["get","d"],1.5],2]];
 const color = () => {
   if (mode === "v") return ["match", ["get","g"], ...Object.entries(VC).flat(), "M", "#2dd4bf", "F", "#475569", "#334155"];
@@ -181,24 +186,29 @@ function legend() {
   let h = `<b>КРТ</b><br>` + chips([["#ff4d6d","решение принято"],["#ffb800","предположительно"]]) + `<br><b>Участки и здания</b><br>` + chips(dots);
   if (on.pzz) {
     const items = mode === "v" ? Object.entries(VC).map(([k,c]) => [c, VRI[k]]).concat([["#2dd4bf","Смешанное, без жилья"]]) : (mode === "h" ? HS : DS).map(x => [x[1], x[2]]);
-    h += `<br><b>${mode === "h" ? "Предельная высота" : mode === "d" ? "Плотность, тыс. м² на га" : "Разрешённое назначение"}</b><br>` + chips(items) + (tilt ? `<div class="note">Объём - разрешённый, это не существующее здание.</div>` : "");
+    h += `<br><b>${mode === "h" ? "Предельная высота" : mode === "d" ? "Плотность, тыс. м² на га" : "Разрешённое назначение"}</b><br>` + chips(items) + "";
   }
+  if (tilt) h += `<div class="note">Объёмы - не здания: это зоны КРТ, вблизи их высота - разрешённая.</div>`;
   $("#legend").innerHTML = h;
 }
 
-const map = new maplibregl.Map({container: "map", style: baseStyle, center: [37.64, 55.74], zoom: 10.6, maxZoom: 19, minZoom: 8.5, attributionControl: {compact: true}});
+const map = new maplibregl.Map({container: "map", style: baseStyle, center: [37.64, 55.74], zoom: 10.6, maxZoom: 19, minZoom: 8.5, pitch: 55, bearing: -17, maxPitch: 65, fadeDuration: 0, pixelRatio: Math.min(devicePixelRatio, 1.5), attributionControl: {compact: true}});
 map.addControl(new maplibregl.NavigationControl({visualizePitch: true}), "bottom-right");
 
 function addLayers() {
   if (map.getSource("pzz")) return;
   const empty = {type:"FeatureCollection", features: []};
-  map.addSource("pzz", {type:"geojson", data: {type:"FeatureCollection", features: pzz}});
-  for (const n of ["plan","decisions","objects"]) map.addSource(n, {type:"geojson", data: store[n] || empty});
+  map.addSource("pzz", {type:"geojson", data: zones(), maxzoom: 16, tolerance: 0.6, buffer: 32});
+  for (const n of ["plan","decisions","objects"]) map.addSource(n, {type:"geojson", data: store[n] || empty, maxzoom: 16, tolerance: 0.6, buffer: 32});
   map.addSource("pick", {type:"geojson", data: empty});
   map.addLayer({id:"pzz-fill", type:"fill", source:"pzz", paint:{"fill-color": color(), "fill-opacity": 0.45}});
   map.addLayer({id:"pzz-line", type:"line", source:"pzz", paint:{"line-color": color(), "line-width": 0.8, "line-opacity": 0.9}});
-  map.addLayer({id:"pzz-3d", type:"fill-extrusion", source:"pzz", filter: volFilter(), layout:{visibility:"none"},
-    paint:{"fill-extrusion-color": color(), "fill-extrusion-height": HEIGHT, "fill-extrusion-opacity": 0.72}});
+  map.addLayer({id:"pzz-3d", type:"fill-extrusion", source:"pzz", minzoom: NEAR, filter: volFilter(), layout:{visibility:"none"},
+    paint:{"fill-extrusion-color": volColor(), "fill-extrusion-height": HEIGHT, "fill-extrusion-opacity": 0.85}});
+  // издалека объём дают сами зоны КРТ; вблизи их сменяют объёмы разрешённой высоты
+  for (const [n, c, k] of [["plan","#ffb800",1], ["decisions","#ff4d6d",1.8]])
+    map.addLayer({id: n + "-3d", type:"fill-extrusion", source: n, maxzoom: NEAR, layout:{visibility:"none"},
+      paint:{"fill-extrusion-color": c, "fill-extrusion-height":["interpolate",["linear"],["zoom"],9,420*k,11,230*k,13,80*k,NEAR,10], "fill-extrusion-opacity":0.8}});
   map.addLayer({id:"pick-3d", type:"fill-extrusion", source:"pick", filter:["any",["has","h"],["has","d"]], layout:{visibility:"none"}, paint:{"fill-extrusion-color":"#ffffff", "fill-extrusion-height":["+", HEIGHT, 1], "fill-extrusion-opacity":0.95}});
   map.addLayer({id:"plan-fill", type:"fill", source:"plan", paint:{"fill-color":"#ffb800", "fill-opacity":["interpolate",["linear"],["zoom"],11,0.28,15,0.08]}});
   map.addLayer({id:"plan-line", type:"line", source:"plan", paint:{"line-color":"#ffb800", "line-width":2, "line-dasharray":[2,1.5], "line-opacity":0.9}});
@@ -217,20 +227,21 @@ map.on("style.load", addLayers);
 function apply() {
   if (!map.getLayer("pzz-fill")) return;
   const vis = (id, v) => map.setLayoutProperty(id, "visibility", v ? "visible" : "none");
-  vis("pzz-fill", on.pzz); vis("pzz-line", on.pzz && !tilt); vis("pzz-3d", on.pzz && tilt);
-  for (const n of ["plan","decisions"]) { vis(n + "-fill", on[n]); vis(n + "-line", on[n]); }
-  drawObjects();
+  vis("pzz-fill", on.pzz); vis("pzz-line", on.pzz && !tilt); vis("pzz-3d", tilt);
+  for (const n of ["plan","decisions"]) { vis(n + "-fill", on[n]); vis(n + "-line", on[n]); vis(n + "-3d", on[n] && tilt); }
+  const sig = JSON.stringify([show_, paint, !!store.objects]);   // точки перерисовываем, только если отбор изменился
+  if (sig !== drawn) { drawn = sig; drawObjects(); }
   map.setPaintProperty("pzz-fill","fill-color",color()); map.setPaintProperty("pzz-line","line-color",color());
-  map.setPaintProperty("pzz-3d","fill-extrusion-color",color());
+  map.setPaintProperty("pzz-3d","fill-extrusion-color",volColor());
   map.setPaintProperty("pick-line","line-color", light ? "#0b0f18" : "#ffffff");
   map.setFilter("pzz-3d", volFilter()); vis("pick-3d", tilt);
-  map.setPaintProperty("pzz-3d","fill-extrusion-opacity", picked ? 0.35 : 0.72);
+  map.setPaintProperty("pzz-3d","fill-extrusion-opacity", picked ? 0.45 : 0.85);
   map.setPaintProperty("pzz-fill","fill-opacity", scope === "all" ? 0.45 : 0.22);
   legend();
 }
 
 const HINT = "Нажмите на участок или введите адрес";
-const redraw = () => map.getSource("pzz")?.setData({type:"FeatureCollection", features: pzz});
+const redraw = () => map.getSource("pzz")?.setData(zones());
 function spot(g) {   // точка гарантированно внутри контура
   const r = (g.type === "Polygon" ? g.coordinates : g.coordinates[0])[0];
   const y = r.reduce((a,p) => a + p[1], 0) / r.length, xs = [];
@@ -243,38 +254,48 @@ function box(f) {
   const b = [180,90,-180,-90], walk = c => typeof c[0] === "number" ? (b[0]=Math.min(b[0],c[0]), b[1]=Math.min(b[1],c[1]), b[2]=Math.max(b[2],c[0]), b[3]=Math.max(b[3],c[1])) : c.forEach(walk);
   walk(f.geometry.coordinates); return f.box = b;
 }
-function mark(x) {
+function mark(x) {   // k: 2 - решение о КРТ, 1 - КРТ предусмотрена
   const p = spot(x.geometry), hit = list => (list || []).some(f => { const b = box(f); return p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3] && inside(p, f.geometry); });
-  if (hit(store.decisions?.features) || hit(store.plan?.features)) x.properties.k = 1;
+  if (hit(store.decisions?.features)) x.properties.k = 2; else if (hit(store.plan?.features)) x.properties.k = 1;
+}
+const zones = () => ({type:"FeatureCollection", features: on.pzz ? pzz : pzz.filter(f => f.properties.k)});
+async function readCell(k) {
+  cells.add(k);
+  const list = await fetch(`cells/${k}.json`).then(r => r.json()).catch(() => { cells.delete(k); return []; });
+  for (const f of list) {
+    const g = f.geometry, parts = g.type === "MultiPolygon" ? g.coordinates : [g.coordinates];
+    for (const c of parts) {
+      const x = {type:"Feature", properties:{...f.properties, g: code(f.properties.v), i: pzz.length}, geometry:{type:"Polygon", coordinates:c}};
+      mark(x); pzz.push(x);
+    }
+  }
+}
+function around(pt) {   // для карточки: ячейки вокруг точки, даже когда объёмы и правила выключены
+  return loading = loading.then(async () => {
+    const i = Math.floor(pt.lng / meta.step), j = Math.floor(pt.lat / (meta.step / 2)), want = [];
+    for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) if (meta.set.has(a + "_" + b) && !cells.has(a + "_" + b)) want.push(a + "_" + b);
+    if (want.length) { await Promise.all(want.map(readCell)); redraw(); }
+  });
 }
 let loading = Promise.resolve();
 function loadCells() { return loading = loading.then(readCells); }
 async function readCells() {
   if (!meta) return;
-  const near = map.getZoom() >= 13;
-  $("#hint").textContent = HINT;
   $("#hint").style.display = "none";
-  if (!near) return;
+  if (map.getZoom() < NEAR || !(tilt || on.pzz)) return;
+  if (pzz.length > 25000) { pzz = []; cells.clear(); }   // долго листали: освобождаем память
   const b = map.getBounds(), sx = meta.step, sy = meta.step / 2, want = [];
   for (let i = Math.floor(b.getWest()/sx) - 1; i <= Math.floor(b.getEast()/sx) + 1; i++)
     for (let j = Math.floor(b.getSouth()/sy) - 1; j <= Math.floor(b.getNorth()/sy) + 1; j++) {
       const k = i + "_" + j;
       if (!cells.has(k) && meta.set.has(k)) want.push(k);
     }
-  // сначала центр экрана, частями: на телефоне участки видны сразу, а не после всей пачки
+  // сначала центр экрана, частями: участки видны сразу, а не после всей пачки
   const c = map.getCenter(), dist = k => { const [i,j] = k.split("_"); return (((+i + .5)*sx - c.lng)*.57)**2 + ((+j + .5)*sy - c.lat)**2; };
-  const take = want.sort((a,b) => dist(a) - dist(b)).slice(0, innerWidth <= 760 ? 48 : 160);
+  const take = want.sort((a,b) => dist(a) - dist(b)).slice(0, innerWidth <= 760 ? 36 : 90);
   for (let n = 0; n < take.length; n += 12) {
-    const part = take.slice(n, n + 12); part.forEach(k => cells.add(k));
-    const got = await Promise.all(part.map(k => fetch(`cells/${k}.json`).then(r => r.json()).catch(() => { cells.delete(k); return []; })));
-    for (const list of got) for (const f of list) {
-      const g = f.geometry, parts = g.type === "MultiPolygon" ? g.coordinates : [g.coordinates];
-      for (const c of parts) {
-        const x = {type:"Feature", properties:{...f.properties, g: code(f.properties.v), i: pzz.length}, geometry:{type:"Polygon", coordinates:c}};
-        mark(x); pzz.push(x);
-      }
-    }
-    if (n === 0 || n + 12 >= take.length) { redraw(); $("#hint").textContent = HINT; }
+    await Promise.all(take.slice(n, n + 12).map(readCell));
+    if (n === 0 || n + 12 >= take.length) redraw();
   }
 }
 map.on("moveend", () => loadCells());
@@ -353,7 +374,7 @@ function show(lngLat, obj, hit, title) {
   const phone = innerWidth <= 760;
   map.easeTo({center: lngLat, padding: phone ? {top: 90, bottom: Math.round(innerHeight * .46), left: 0, right: 0} : {top: 0, bottom: 0, left: 0, right: 416}, duration: 600});
 }
-map.on("click", e => {
+map.on("click", async e => {
   marker?.remove();
   const box = [[e.point.x - 5, e.point.y - 5], [e.point.x + 5, e.point.y + 5]];
   const hitObj = map.queryRenderedFeatures(box, {layers: ["objects-dot","objects-fill"].filter(id => map.getLayer(id))})[0];
@@ -363,9 +384,19 @@ map.on("click", e => {
     return;
   }
   // сначала то, что видно под пальцем: крыша или стена объёма, а не земля за ним
+  const under = [e.lngLat.lng, e.lngLat.lat];
+  const block = tilt && map.getLayer("plan-3d") ? map.queryRenderedFeatures(e.point, {layers: ["decisions-3d","plan-3d"]})[0] : null;
+  if (block) {   // объём зоны КРТ издалека: точка берётся внутри самой зоны, а не на земле за ней
+    const g = store[block.layer.id.split("-")[0]].features[block.properties.i].geometry;
+    const pt = inside(under, g) ? under : spot(g);
+    if (map.getZoom() >= 13) await around({lng: pt[0], lat: pt[1]});
+    show({lng: pt[0], lat: pt[1]}, false);
+    return;
+  }
+  if (map.getZoom() >= 13) await around(e.lngLat);
   const roof = tilt && map.getLayer("pzz-3d") ? map.queryRenderedFeatures(e.point, {layers: ["pzz-3d"]})[0] : null;
   const f = roof || (map.getLayer("pzz-fill") ? map.queryRenderedFeatures(e.point, {layers: ["pzz-fill"]})[0] : null);
-  const zone = f ? pzz[f.properties.i] : null, under = [e.lngLat.lng, e.lngLat.lat];
+  const zone = f ? pzz[f.properties.i] : null;
   const pt = !zone || inside(under, zone.geometry) ? under : spot(zone.geometry);
   show({lng: pt[0], lat: pt[1]}, roof ? false : null, zone);
 });
@@ -380,7 +411,7 @@ function center(g) {
 function go(c, obj, title) {
   $("#found").innerHTML = "";
   marker?.remove(); marker = new maplibregl.Marker({color: "#ffffff"}).setLngLat([c.lng, c.lat]).addTo(map);
-  map.once("moveend", async () => { await loadCells(); show(c, obj, null, title); });
+  map.once("moveend", async () => { await loadCells(); await around(c); show(c, obj, null, title); });
   map.flyTo({center: [c.lng, c.lat], zoom: 16, speed: 1.6});
 }
 const norm = s => String(s).toLowerCase().replace(/ё/g,"е").replace(/(улица|ул\.|дом|д\.|строение|стр\.|,|\.)/g," ").replace(/\s+/g," ").trim();
@@ -406,19 +437,19 @@ $("#q").addEventListener("keydown", e => { if (e.key === "Enter") search().catch
 $("#menu").onclick = () => $("#menu").setAttribute("aria-expanded", $("#top").classList.toggle("open"));
 $("#modes").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
-  if (b.id === "b3d") { tilt = !tilt; b.classList.toggle("on", tilt); map.easeTo({pitch: tilt ? 58 : 0, bearing: tilt ? -20 : 0, duration: 900}); }
-  else { mode = b.dataset.mode; document.querySelectorAll("[data-mode]").forEach(x => x.classList.toggle("on", x === b)); }
+  mode = b.dataset.mode; document.querySelectorAll("[data-mode]").forEach(x => x.classList.toggle("on", x === b));
   apply();
 };
 $("#scope").onclick = e => { const b = e.target.closest("button"); if (!b) return; scope = b.dataset.s; document.querySelectorAll("[data-s]").forEach(x => x.classList.toggle("on", x === b)); apply(); };
 $("#paint").onclick = e => { const b = e.target.closest("button"); if (!b) return; paint = b.dataset.p; document.querySelectorAll("[data-p]").forEach(x => x.classList.toggle("on", x === b)); apply(); };
 $("#top").addEventListener("change", e => {
   const b = e.target;
-  if (b.id === "dark") { light = !b.checked; for (const [k,v] of Object.entries(light ? PAINT.light : PAINT.dark)) map.setPaintProperty("base", k, v); }
+  if (b.id === "b3d") { tilt = b.checked; map.easeTo({pitch: tilt ? 55 : 0, bearing: tilt ? -17 : 0, duration: 600}); loadCells(); }
+  else if (b.id === "dark") { light = !b.checked; for (const [k,v] of Object.entries(light ? PAINT.light : PAINT.dark)) map.setPaintProperty("base", k, v); }
   else if (b.dataset.f) show_[b.dataset.f] = b.checked;
   else if (b.dataset.l) {
     on[b.dataset.l] = b.checked;
-    if (b.dataset.l === "pzz") { $("#ref").hidden = !b.checked; if (!b.checked && tilt) $("#b3d").click(); }
+    if (b.dataset.l === "pzz") { $("#ref").hidden = !b.checked; redraw(); loadCells(); }
   }
   apply();
 });
@@ -426,7 +457,7 @@ $("#top").addEventListener("change", e => {
   meta = await fetch("meta.json").then(r => r.json()); meta.set = new Set(meta.cells);
   $("#sub").textContent = `${fmt(meta.decisions)} решений (часть без контура) · ${fmt(meta.plan)} предположительных зон · данные на ${meta.plan_on}`;
   legend(); loadCells();
-  for (const n of ["plan","decisions","objects"]) fetch(n + ".geojson").then(r => r.json()).then(d => { store[n] = d; if (n === "objects") { d.features.forEach((f,i) => f.properties.i = i); drawObjects(); } else { map.getSource(n)?.setData(d); pzz.forEach(mark); redraw(); } });
+  for (const n of ["plan","decisions","objects"]) fetch(n + ".geojson").then(r => r.json()).then(d => { store[n] = d; d.features.forEach((f,i) => f.properties.i = i); if (n === "objects") { drawObjects(); } else { map.getSource(n)?.setData(d); pzz.forEach(mark); redraw(); } });
 })();
 </script>
 </body>
