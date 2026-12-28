@@ -148,6 +148,8 @@ const FORMT = {private:"Частная", city:"Город Москва", federal
 const CONTT = {o:"Есть контакт правообладателя", n:"Контактов нет"};
 const stateForm = ["match", ["get","form"], ["city","federal"], "state", ["get","form"]];
 const objColor = () => paint === "form" ? ["match", stateForm, ...Object.entries(FORMC).flat(), "#cbd5e1"] : ["match", ["get","c"], ...Object.entries(CONTC).flat(), "#94a3b8"];
+// участок без сведений о собственнике не закрашиваем: серое пятно прятало красный цвет КРТ
+const plotOpacity = () => paint === "form" ? ["match", ["get","form"], "unknown", 0, 0.55] : 0.55;
 const objKey = p => ({land: p.kind === "Участок", form: p.form === "city" || p.form === "federal" ? "state" : p.form, c: "c" + p.c});
 const visible = p => { const k = objKey(p); return show_[k.land ? "land" : "house"] && show_[k.form] && show_[k.c]; };
 const code = v => {   // главная группа: жильё, если разрешено; иначе самая частая
@@ -199,7 +201,7 @@ function addLayers() {
   if (map.getSource("pzz")) return;
   const empty = {type:"FeatureCollection", features: []};
   map.addSource("pzz", {type:"geojson", data: zones(), maxzoom: 16, tolerance: 0.6, buffer: 32});
-  for (const n of ["plan","decisions","objects"]) map.addSource(n, {type:"geojson", data: store[n] || empty, maxzoom: 16, tolerance: 0.6, buffer: 32});
+  for (const n of ["plan","decisions","objects","walls"]) map.addSource(n, {type:"geojson", data: store[n] || empty, maxzoom: 16, tolerance: 0.6, buffer: 32});
   map.addSource("pick", {type:"geojson", data: empty});
   map.addLayer({id:"pzz-fill", type:"fill", source:"pzz", paint:{"fill-color": color(), "fill-opacity": 0.45}});
   map.addLayer({id:"pzz-line", type:"line", source:"pzz", paint:{"line-color": color(), "line-width": 0.8, "line-opacity": 0.9}});
@@ -209,12 +211,13 @@ function addLayers() {
   for (const [n, c, k] of [["plan","#ffb800",1], ["decisions","#ff4d6d",1.8]])
     map.addLayer({id: n + "-3d", type:"fill-extrusion", source: n, maxzoom: NEAR, layout:{visibility:"none"},
       paint:{"fill-extrusion-color": c, "fill-extrusion-height":["interpolate",["linear"],["zoom"],9,420*k,11,230*k,13,80*k,NEAR,10], "fill-extrusion-opacity":0.8}});
+  map.addLayer({id:"walls-3d", type:"fill-extrusion", source:"walls", minzoom: NEAR, layout:{visibility:"none"}, paint:{"fill-extrusion-color":"#ff4d6d", "fill-extrusion-height":14, "fill-extrusion-opacity":0.92}});
   map.addLayer({id:"pick-3d", type:"fill-extrusion", source:"pick", filter:["any",["has","h"],["has","d"]], layout:{visibility:"none"}, paint:{"fill-extrusion-color":"#ffffff", "fill-extrusion-height":["+", HEIGHT, 1], "fill-extrusion-opacity":0.95}});
   map.addLayer({id:"plan-fill", type:"fill", source:"plan", paint:{"fill-color":"#ffb800", "fill-opacity":["interpolate",["linear"],["zoom"],11,0.28,15,0.08]}});
   map.addLayer({id:"plan-line", type:"line", source:"plan", paint:{"line-color":"#ffb800", "line-width":2, "line-dasharray":[2,1.5], "line-opacity":0.9}});
-  map.addLayer({id:"decisions-fill", type:"fill", source:"decisions", paint:{"fill-color":"#ff4d6d", "fill-opacity":["interpolate",["linear"],["zoom"],11,0.45,14,0.06]}});
+  map.addLayer({id:"decisions-fill", type:"fill", source:"decisions", paint:{"fill-color":"#ff4d6d", "fill-opacity":["interpolate",["linear"],["zoom"],11,0.45,14,0.24]}});
   map.addLayer({id:"decisions-line", type:"line", source:"decisions", paint:{"line-color":"#ff4d6d", "line-width":["interpolate",["linear"],["zoom"],10,4,14,3]}});
-  map.addLayer({id:"objects-fill", type:"fill", source:"objects", filter:["==",["geometry-type"],"Polygon"], paint:{"fill-color": objColor(), "fill-opacity":0.55}});
+  map.addLayer({id:"objects-fill", type:"fill", source:"objects", filter:["==",["geometry-type"],"Polygon"], paint:{"fill-color": objColor(), "fill-opacity": plotOpacity()}});
   map.addLayer({id:"objects-line", type:"line", source:"objects", filter:["==",["geometry-type"],"Polygon"], paint:{"line-color": objColor(), "line-width":1.4}});
   map.addLayer({id:"objects-dot", type:"circle", source:"objects", filter:["==",["geometry-type"],"Point"],
     paint:{"circle-color": objColor(), "circle-radius":["interpolate",["linear"],["zoom"],10,1.6,13,3.5,17,7], "circle-stroke-color":"#0b0f18", "circle-stroke-width":["interpolate",["linear"],["zoom"],12,0,15,1.2]}});
@@ -229,6 +232,8 @@ function apply() {
   const vis = (id, v) => map.setLayoutProperty(id, "visibility", v ? "visible" : "none");
   vis("pzz-fill", on.pzz); vis("pzz-line", on.pzz && !tilt); vis("pzz-3d", tilt);
   for (const n of ["plan","decisions"]) { vis(n + "-fill", on[n]); vis(n + "-line", on[n]); vis(n + "-3d", on[n] && tilt); }
+  vis("walls-3d", on.decisions && tilt);
+  map.setPaintProperty("objects-fill","fill-opacity", plotOpacity());
   const sig = JSON.stringify([show_, paint, !!store.objects]);   // точки перерисовываем, только если отбор изменился
   if (sig !== drawn) { drawn = sig; drawObjects(); }
   map.setPaintProperty("pzz-fill","fill-color",color()); map.setPaintProperty("pzz-line","line-color",color());
@@ -457,7 +462,7 @@ $("#top").addEventListener("change", e => {
   meta = await fetch("meta.json").then(r => r.json()); meta.set = new Set(meta.cells);
   $("#sub").textContent = `${fmt(meta.decisions)} решений (часть без контура) · ${fmt(meta.plan)} предположительных зон · данные на ${meta.plan_on}`;
   legend(); loadCells();
-  for (const n of ["plan","decisions","objects"]) fetch(n + ".geojson").then(r => r.json()).then(d => { store[n] = d; d.features.forEach((f,i) => f.properties.i = i); if (n === "objects") { drawObjects(); } else { map.getSource(n)?.setData(d); pzz.forEach(mark); redraw(); } });
+  for (const n of ["plan","decisions","objects","walls"]) fetch(n + ".geojson").then(r => r.json()).then(d => { store[n] = d; d.features.forEach((f,i) => f.properties.i = i); if (n === "objects") { drawObjects(); } else { map.getSource(n)?.setData(d); pzz.forEach(mark); redraw(); } });
 })();
 </script>
 </body>
