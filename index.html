@@ -27,7 +27,7 @@ label{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:13px;curso
 #found small{color:var(--dim);display:block}
 .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .chip{padding:6px 11px;border-radius:99px;border:1px solid var(--line);background:none;color:var(--dim);cursor:pointer;font:inherit;font-size:12.5px}
-.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+a.chip{text-decoration:none;color:var(--text)}.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .chip i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
 .cap{color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.8px;margin-top:14px}
 #legend{position:absolute;left:412px;bottom:30px;padding:12px 14px;z-index:2;max-width:380px}
@@ -94,10 +94,13 @@ a{color:#8fb0ff}
     <div class="cap">Контакты</div>
     <label><input type="checkbox" data-f="co" checked>Есть у правообладателя</label>
     <label><input type="checkbox" data-f="cn" checked>Нет контактов</label>
+    <div class="cap">Рабочие разделы (вход по коду)</div>
+    <div class="row" id="work"><a class="chip" href="https://avtomatizaciya.github.io/moscow-krt/index.html#desk" target="_blank" rel="noopener">Реестр</a><a class="chip" href="https://avtomatizaciya.github.io/moscow-krt/index.html#winners" target="_blank" rel="noopener">Победители торгов</a><a class="chip" href="https://avtomatizaciya.github.io/moscow-krt/index.html#objects" target="_blank" rel="noopener">Объекты и звонки</a><a class="chip" href="https://avtomatizaciya.github.io/moscow-krt/index.html#team" target="_blank" rel="noopener">Оргштаб</a></div>
     <div class="cap">Справочно</div>
     <label><input type="checkbox" data-l="pzz">Правила застройки: что разрешено (ПЗЗ)</label>
     <label><input type="checkbox" id="dark" checked>Тёмная карта</label>
     <div id="ref" hidden>
+      <div class="note" id="ovnote"></div>
       <div class="row" id="scope"><button class="chip on" data-s="krt">Только в КРТ</button><button class="chip" data-s="home">Где можно жильё</button><button class="chip" data-s="all">Вся Москва</button></div>
       <div class="row" id="modes"><button class="chip" data-mode="h">Высота</button><button class="chip" data-mode="d">Плотность</button><button class="chip on" data-mode="v">Назначение</button></div>
     </div>
@@ -203,8 +206,10 @@ function addLayers() {
   map.addSource("pzz", {type:"geojson", data: zones(), maxzoom: 16, tolerance: 0.6, buffer: 32});
   for (const n of ["plan","decisions","objects","walls"]) map.addSource(n, {type:"geojson", data: store[n] || empty, maxzoom: 16, tolerance: 0.6, buffer: 32});
   map.addSource("pick", {type:"geojson", data: empty});
-  map.addLayer({id:"pzz-fill", type:"fill", source:"pzz", paint:{"fill-color": color(), "fill-opacity": 0.45}});
-  map.addLayer({id:"pzz-line", type:"line", source:"pzz", paint:{"line-color": color(), "line-width": 0.8, "line-opacity": 0.9}});
+  map.addSource("ov", {type:"geojson", data: store.overview || empty, maxzoom: 14, tolerance: 0.6, buffer: 16});
+  map.addLayer({id:"ov-fill", type:"fill", source:"ov", maxzoom: NEAR, layout:{visibility:"none"}, paint:{"fill-color": color(), "fill-opacity": 0.45}});
+  map.addLayer({id:"pzz-fill", type:"fill", source:"pzz", minzoom: NEAR, paint:{"fill-color": color(), "fill-opacity": 0.45}});
+  map.addLayer({id:"pzz-line", type:"line", source:"pzz", minzoom: NEAR, paint:{"line-color": color(), "line-width": 0.8, "line-opacity": 0.9}});
   map.addLayer({id:"pzz-3d", type:"fill-extrusion", source:"pzz", minzoom: NEAR, filter: volFilter(), layout:{visibility:"none"},
     paint:{"fill-extrusion-color": volColor(), "fill-extrusion-height": HEIGHT, "fill-extrusion-opacity": 0.85}});
   // издалека объём дают сами зоны КРТ; вблизи их сменяют объёмы разрешённой высоты
@@ -233,6 +238,11 @@ function apply() {
   vis("pzz-fill", on.pzz); vis("pzz-line", on.pzz && !tilt); vis("pzz-3d", tilt);
   for (const n of ["plan","decisions"]) { vis(n + "-fill", on[n]); vis(n + "-line", on[n]); vis(n + "-3d", on[n] && tilt); }
   vis("walls-3d", on.decisions && tilt);
+  vis("ov-fill", on.pzz);
+  map.setFilter("ov-fill", scope === "krt" ? ["has","k"] : scope === "home" ? ["==",["get","g"],"2"] : null);
+  map.setPaintProperty("ov-fill","fill-color",color());
+  map.setPaintProperty("ov-fill","fill-opacity", scope === "all" ? 0.5 : 0.4);
+  if (on.pzz) loadOverview();
   map.setPaintProperty("objects-fill","fill-opacity", plotOpacity());
   const sig = JSON.stringify([show_, paint, !!store.objects]);   // точки перерисовываем, только если отбор изменился
   if (sig !== drawn) { drawn = sig; drawObjects(); }
@@ -245,6 +255,13 @@ function apply() {
   legend();
 }
 
+let ovAsked = false;
+function loadOverview() {   // обзор ПЗЗ по всей Москве: грузится один раз, когда включили галочку
+  if (ovAsked) return; ovAsked = true;
+  $("#ovnote").textContent = "Загружаю правила по всей Москве…";
+  fetch("overview.geojson").then(r => r.json()).then(d => { store.overview = d; map.getSource("ov").setData(d); $("#ovnote").textContent = ""; })
+    .catch(() => { ovAsked = false; $("#ovnote").textContent = "Обзор не загрузился, снимите и поставьте галочку ещё раз."; });
+}
 const HINT = "Нажмите на участок или введите адрес";
 const redraw = () => map.getSource("pzz")?.setData(zones());
 function spot(g) {   // точка гарантированно внутри контура
@@ -398,7 +415,7 @@ map.on("click", async e => {
     show({lng: pt[0], lat: pt[1]}, false);
     return;
   }
-  if (map.getZoom() >= 13) await around(e.lngLat);
+  await around(e.lngLat);
   const roof = tilt && map.getLayer("pzz-3d") ? map.queryRenderedFeatures(e.point, {layers: ["pzz-3d"]})[0] : null;
   const f = roof || (map.getLayer("pzz-fill") ? map.queryRenderedFeatures(e.point, {layers: ["pzz-fill"]})[0] : null);
   const zone = f ? pzz[f.properties.i] : null;
