@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Москва: что где можно строить</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+:root{--bg:rgba(14,18,28,.86);--line:rgba(255,255,255,.10);--text:#eef2fb;--dim:#97a3bd;--acc:#5b8cff}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body,#map{height:100%;width:100%;overflow:hidden;background:#0b0f18}
+body{font:14px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif;color:var(--text)}
+.glass{background:var(--bg);border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(18px);box-shadow:0 18px 50px rgba(0,0,0,.35)}
+#top{position:absolute;left:16px;top:16px;width:380px;padding:16px;z-index:3}
+h1{font-size:19px;letter-spacing:-.2px}
+#menu{display:none}
+#sub{color:var(--dim);font-size:12px;margin:2px 0 12px}
+#q{width:100%;padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--text);font-size:14px;outline:none}
+#q:focus{border-color:var(--acc)}
+#found{max-height:240px;overflow:auto}
+#found button{display:block;width:100%;text-align:left;padding:9px 6px;background:none;border:0;border-bottom:1px solid var(--line);color:var(--text);cursor:pointer;font:inherit;font-size:13px}
+#found small{color:var(--dim);display:block}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{padding:6px 11px;border-radius:99px;border:1px solid var(--line);background:none;color:var(--dim);cursor:pointer;font:inherit;font-size:12.5px}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.chip i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
+.cap{color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.8px;margin-top:14px}
+#legend{position:absolute;left:16px;bottom:30px;padding:12px 14px;z-index:2;max-width:380px}
+#legend b{font-size:12px}
+#legend span{display:inline-flex;align-items:center;margin:6px 12px 0 0;font-size:12px;color:var(--dim)}
+#legend i{width:12px;height:12px;border-radius:4px;margin-right:6px}
+#card{position:absolute;right:16px;top:16px;bottom:16px;width:400px;padding:20px;overflow:auto;z-index:4;display:none}
+#card h2{font-size:18px;margin-right:36px}
+#close{position:absolute;right:12px;top:12px;width:32px;height:32px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--text);cursor:pointer;font-size:18px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+.stat{border:1px solid var(--line);border-radius:12px;padding:10px;background:rgba(255,255,255,.04)}
+.stat b{display:block;font-size:21px;letter-spacing:-.5px}
+.stat span{color:var(--dim);font-size:11px}
+.block{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.block h3{font-size:12px;text-transform:uppercase;letter-spacing:.7px;color:var(--dim);margin-bottom:6px}
+.use{display:flex;gap:9px;margin-bottom:9px}.use i{width:10px;height:10px;border-radius:3px;margin-top:5px;flex:none}
+.tag{display:inline-block;padding:3px 9px;border-radius:8px;font-size:12px;margin:0 5px 5px 0;background:rgba(255,255,255,.08)}
+.warn{background:rgba(255,184,0,.16);color:#ffd36b}.hot{background:rgba(255,77,109,.18);color:#ff8fa3}.ok{background:rgba(52,211,153,.16);color:#6ee7b7}
+a{color:#8fb0ff}
+.num{display:block;width:100%;margin:4px 0 8px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--text);font:inherit;font-size:15px;outline:none}
+.calc{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)}.calc span{color:var(--dim)}.calc b{font-size:16px}
+.note{color:var(--dim);font-size:12px}
+#hint{position:absolute;left:50%;transform:translateX(-50%);bottom:30px;padding:9px 16px;z-index:2;font-size:13px}
+.maplibregl-ctrl-bottom-right{z-index:1}
+@media(max-width:760px){
+ #top{left:8px;right:8px;top:8px;width:auto;padding:12px}
+ h1{font-size:16px}#sub{display:none}
+ #menu{display:inline-block;margin:8px 0}
+ #top .more{display:none}#top.open .more{display:block}
+ #found{max-height:40vh}
+ #top.mini .more,#top.mini #menu{display:none}
+ #card{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:62%}
+ #legend,#hint{display:none}
+}
+</style>
+<!-- metrika --><script>(function(w,d){"use strict";if(w.__analyticsChoice)return;w.__analyticsChoice=true;var id=115016045,key='metric-choice-v3:'+location.pathname.replace(/index\.html$/,''),on=false,tag=null,choice=null;function read(){try{return localStorage.getItem(key)}catch(e){return null}}function allowedURL(){return !location.hash.includes('=')&&!location.search&&!/[@%]|\d{7}/.test(location.pathname)}function from(){try{var u=new URL(d.referrer);return /^https?:$/.test(u.protocol)&&u.host!==location.host?u.origin+'/':''}catch(e){return ''}}var ref=from();function clean(){try{var p=new URLSearchParams(location.search),k=[];p.forEach(function(v,n){if(/^(utm_[a-z]+|yclid|ysclid|gclid|fbclid|_openstat)$/.test(n))k.push(n)});if(k.length){k.forEach(function(n){p.delete(n)});var q=p.toString();history.replaceState(history.state,'',location.pathname+(q?'?'+q:'')+location.hash)}}catch(e){}}function start(){if(on||choice!=='yes')return;clean();if(!allowedURL())return;try{Object.defineProperty(d,'referrer',{configurable:true,get:function(){return ref}})}catch(e){}if(d.referrer!==ref)return;on=true;w.ym=w.ym||function(){(w.ym.a=w.ym.a||[]).push(arguments)};w.ym.l=Date.now();tag=d.createElement('script');tag.async=true;tag.referrerPolicy='no-referrer';tag.src='https://mc.yandex.ru/metrika/tag.js';d.head.appendChild(tag);w.ym(id,'init',{defer:true,trackLinks:false,accurateTrackBounce:false,webvisor:false,clickmap:false});w.ym(id,'hit',location.origin+location.pathname,{referer:ref});}function stop(){if(!on)return;on=false;if(tag)tag.remove();if(w.ym&&Array.isArray(w.ym.a))w.ym.a.length=0;try{if(w.ym)w.ym(id,'destruct')}catch(e){}}w.metrikaGoal=function(name){if(on&&choice==='yes'&&allowedURL()&&/^(download|telegram|infostart|vk|mail|copy|calc)$/.test(name))w.ym(id,'reachGoal',name)};d.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(a&&/^https?:$/.test(a.protocol)&&/\.(exe|msi|apk|dmg|zip)$/i.test(a.pathname))w.metrikaGoal('download');else if(a&&/^(t\.me|telegram\.me)$/.test(a.hostname))w.metrikaGoal('telegram');else if(a&&/(^|\.)infostart\.ru$/.test(a.hostname))w.metrikaGoal('infostart');else if(a&&a.hostname==='vk.me')w.metrikaGoal('vk');else if(a&&a.protocol==='mailto:')w.metrikaGoal('mail');},true);function mount(){var host=d.createElement('div');host.id='analytics-choice';var root=host.attachShadow({mode:'open'});root.innerHTML=`<style>:host{all:initial}*{box-sizing:border-box}section,button,a{font:14px/1.45 system-ui,sans-serif}section{position:fixed;bottom:14px;left:14px;z-index:2147483645;width:min(410px,calc(100vw - 28px));max-height:80vh;overflow:auto;background:white;color:#1b2c37;border:1px solid #b8c5cc;border-radius:16px;box-shadow:0 6px 26px #14293825;padding:18px;text-align:left}h2{font:600 17px/1.35 system-ui,sans-serif;margin:0 0 7px}p{margin:0 0 14px}nav{display:flex;gap:6px;flex-wrap:wrap}button,a{color:#174c67;cursor:pointer}button{padding:8px 11px;background:#edf5fa;border:1px solid #a2bac5;border-radius:9px;font-weight:600}button:hover,button:focus-visible{background:#d7eaf3}#more,#close{background:transparent;text-decoration:underline;border:0}#settings{position:fixed;left:8px;bottom:8px;font-size:12px;padding:5px 9px;z-index:2147483644;color:#214355;background:#fff}@media(max-width:700px){#settings{bottom:92px;font-size:11px;padding:4px 8px}section{left:8px;bottom:var(--metric-bottom,8px);width:calc(100vw - 16px);max-height:40vh;padding:10px 12px}section,button,a{font-size:12.5px}h2{font-size:14px;margin-bottom:4px}p{margin-bottom:7px}button{padding:6px 10px}}:host(.bar) #settings{left:auto;right:8px;bottom:5px}:host(.bar) section{bottom:52px}@media(max-width:1299px){:host(.bar) #settings{bottom:46px}}@media(max-width:700px){:host(.bar) #settings{bottom:92px}}[hidden]{display:none!important}</style><button id="settings" hidden>Настройки аналитики</button><section role="region" aria-labelledby="heading"><h2 id="heading">Разрешить Яндекс Метрику?</h2><p>Считаем посещения, чтобы понимать, сколько людей открывает сайт. Решение можно изменить в настройках аналитики. Сайт работает и при отказе.</p><nav><button id="yes">Разрешить</button><button id="no">Отказаться</button><button id="more" aria-expanded="false">Подробнее</button></nav><div id="detail" hidden><h2>Настройки аналитики</h2><p>Если вы разрешите аналитику, Яндекс Метрика сможет использовать файлы cookie и получать данные о посещении, включая IP-адрес, сведения о браузере и устройстве, адрес сайта, с которого вы пришли (без страницы и запроса), нажатия на ссылки Telegram, ВКонтакте, почты, Инфостарта и скачивания, копирование сообщения и использование калькуляторов (без введённых данных). Вебвизор выключен. Выбор сохраняется в этом браузере. Отказ остановит дальнейшую отправку событий с этой страницы.</p><a href="https://yandex.ru/legal/confidential/" target="_blank" rel="noopener noreferrer">Политика конфиденциальности Яндекса</a><button id="close">Закрыть</button></div></section>`;d.body.appendChild(host);function el(sel){return root.querySelector(sel)}function details(show){el('#detail').hidden=!show;el('#more').setAttribute('aria-expanded',String(show))}function panel(show){host.className=d.querySelector('nav.views')?'bar':'';el('section').hidden=!show;el('#settings').hidden=show;details(false)}function apply(v){choice=v==='yes'||v==='no'?v:null;panel(!choice);if(choice==='yes')start();else stop()}function choose(v){try{localStorage.setItem(key,v)}catch(e){try{localStorage.removeItem(key)}catch(ignored){}}apply(v);el('#settings').focus()}el('#yes').onclick=function(){choose('yes')};el('#no').onclick=function(){choose('no')};el('#more').onclick=function(){details(el('#detail').hidden)};el('#settings').onclick=function(){panel(true);details(true);el('#yes').focus()};el('#close').onclick=function(){panel(false);el('#settings').focus()};root.addEventListener('keydown',function(e){if(e.key==='Escape'){panel(false);el('#settings').focus()}});w.addEventListener('storage',function(e){if(e.key===key||e.key===null)apply(read())});w.addEventListener('pageshow',function(e){if(e.persisted)apply(read())});apply(read());}if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',mount,{once:true});else mount()})(window,document);</script></head>
+<body>
+<div id="map"></div>
+
+<div id="top" class="glass">
+  <h1>Москва: что где можно строить</h1><button id="menu" class="chip" aria-expanded="false">Слои и цвета</button>
+  <div id="sub">Загрузка...</div>
+  <input id="q" placeholder="Адрес или кадастровый номер, затем Enter" autocomplete="off">
+  <div id="found"></div>
+  <div class="more">
+    <div class="cap">Раскрасить по</div>
+    <div class="row" id="modes">
+      <button class="chip" data-mode="h">Высоте</button>
+      <button class="chip" data-mode="d">Плотности</button>
+      <button class="chip on" data-mode="v">Назначению</button>
+      <button class="chip on" id="b3d">3D</button>
+      <button class="chip on" id="bsat">Тёмная карта</button>
+    </div>
+    <div class="cap">Слои</div>
+    <div class="row" id="layers">
+      <button class="chip on" data-l="pzz">Правила застройки</button>
+      <button class="chip on" data-l="decisions"><i style="background:#ff4d6d"></i>Решения о КРТ</button>
+      <button class="chip on" data-l="plan"><i style="background:#ffb800"></i>КРТ предусмотрена</button>
+      <button class="chip on" data-l="objects"><i style="background:#34d399"></i>Частные участки в КРТ</button>
+    </div>
+  </div>
+</div>
+
+<div id="legend" class="glass"></div>
+<div id="hint" class="glass">Приблизьте карту, чтобы увидеть разрешённые параметры застройки</div>
+<aside id="card" class="glass"><button id="close" aria-label="Закрыть">&times;</button><div id="body"></div></aside>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = n => Number(n).toLocaleString("ru-RU", {maximumFractionDigits: 1});
+const PAINT = {light: {"raster-saturation": -0.7, "raster-contrast": -0.05, "raster-brightness-min": 0, "raster-brightness-max": 1, "raster-hue-rotate": 0},
+  dark: {"raster-saturation": -0.9, "raster-contrast": 0, "raster-brightness-min": 0.85, "raster-brightness-max": 0.08, "raster-hue-rotate": 180}};
+const baseStyle = {version: 8, sources: {base: {type: "raster", tileSize: 256, maxzoom: 19, tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+  attribution: "© OpenStreetMap · данные: ГИС ОГД Москвы, mos.ru"}}, layers: [{id: "base", type: "raster", source: "base", paint: PAINT.dark}]};
+const VRI = {"1":"Сельхоз","2":"Жильё","3":"Общественные и социальные объекты","4":"Коммерция и офисы","5":"Спорт и отдых","6":"Производство и склады","7":"Транспорт","8":"Оборона и безопасность","9":"Охраняемые территории","11":"Водные объекты","12":"Общего пользования","13":"Садоводство"};
+const VC = {"2":"#f59e0b","3":"#38bdf8","4":"#a78bfa","5":"#34d399","6":"#94a3b8","7":"#64748b","12":"#4b5563"};
+const HS = [[0,"#2dd4bf","до 10 м"],[10,"#4ade80","10-20"],[20,"#facc15","20-35"],[35,"#fb923c","35-55"],[55,"#f43f5e","55-100"],[100,"#c026d3","выше 100 м"]];
+const DS = [[0,"#2dd4bf","до 5"],[5,"#4ade80","5-10"],[10,"#facc15","10-20"],[20,"#fb923c","20-30"],[30,"#f43f5e","30-45"],[45,"#c026d3","выше 45"]];
+const USE = {
+ "1":"сельскохозяйственное использование", "2.1":"индивидуальные дома", "2.1.1":"малоэтажные многоквартирные дома", "2.2":"дома с участком", "2.3":"блокированная застройка",
+ "2.5":"среднеэтажное жильё", "2.6":"многоэтажное жильё", "2.7":"объекты при жилье", "2.7.1":"гаражи и паркинги", "3.1":"коммунальные объекты", "3.2":"социальное обслуживание",
+ "3.3":"бытовые услуги", "3.4":"здравоохранение", "3.5":"образование", "3.6":"культура", "3.7":"религия", "3.8":"госуправление", "3.9":"наука", "3.10":"ветеринария",
+ "4.1":"офисы", "4.2":"торговые центры", "4.3":"рынки", "4.4":"магазины", "4.5":"банки", "4.6":"кафе и рестораны", "4.7":"гостиницы", "4.8":"развлечения", "4.9":"автосервис и служебные гаражи",
+ "4.10":"выставки", "5":"спорт и отдых", "6.0":"производство", "6.10":"космическая отрасль", "6.2":"тяжёлая промышленность", "6.3":"лёгкая промышленность", "6.4":"пищевое производство", "6.5":"нефтехимия", "6.6":"стройиндустрия",
+ "6.7":"энергетика", "6.8":"связь", "6.9":"склады", "6.11":"производство целлюлозы", "6.12":"научно-производственная деятельность", "7":"транспорт", "8":"оборона и безопасность",
+ "9":"охраняемые территории", "11":"водные объекты", "12":"улицы и общие территории", "13":"садоводство"};
+const rank = g => { const i = ["2","4","3","6","5","7","12"].indexOf(g); return i < 0 ? 99 : i; };
+function uses(codes) {
+  const groups = {};
+  for (const c of codes) {
+    const top = c.split(".")[0], parts = c.split("."), g = c.startsWith("2.7.1") ? "7" : top;
+    const name = USE[parts.slice(0,3).join(".")] || USE[parts.slice(0,2).join(".")] || USE[top] || "код " + c;
+    (groups[g] ||= new Set()).add(name);
+  }
+  return Object.keys(groups).sort((a,b) => rank(a) - rank(b))
+    .map(g => `<div class="use"><i style="background:${VC[g] || "#6b7280"}"></i><div><b>${VRI[g] || "Иное"}</b><div class="note">${[...groups[g]].join(", ")}</div></div></div>`).join("");
+}
+let mode = "v", tilt = true, light = false, meta, cells = new Set(), pzz = [], store = {};
+const on = {pzz:true, decisions:true, plan:true, objects:true};
+const code = v => {   // главная группа: жильё, если разрешено; иначе самая частая
+  const list = String(v || "").match(/\d{1,2}(?:\.\d+)+/g) || [];
+  if (!list.length) return String(v || "").trim() === "Ф" ? "F" : "";
+  if (list.some(c => /^2\.[0-6](\.|$)/.test(c))) return "2";
+  const n = {}; for (const c of list) { const g = c.startsWith("2.7") ? "3" : c.split(".")[0]; n[g] = (n[g] || 0) + 1; }
+  return Object.keys(n).sort((a,b) => n[b] - n[a])[0];
+};
+
+const color = () => {
+  if (mode === "v") return ["match", ["get","g"], ...Object.entries(VC).flat(), "F", "#475569", "#334155"];
+  const s = mode === "h" ? HS : DS;
+  return ["case", ["has", mode], ["step", ["get", mode], s[0][1], ...s.slice(1).flatMap(x => [x[0] + 0.001, x[1]])], "#475569"];
+};
+
+function legend() {
+  const items = mode === "v" ? Object.entries(VC).map(([k,c]) => [c, VRI[k]]) : (mode === "h" ? HS : DS).map(x => [x[1], x[2]]);
+  items.push(["#475569", mode === "v" ? "по факту" : "по факту / не задано"]);
+  $("#legend").innerHTML = `<b>${mode === "h" ? "Предельная высота" : mode === "d" ? "Предельная плотность, тыс. м² на га" : "Разрешённое назначение"}</b><br>` +
+    items.map(([c,t]) => `<span><i style="background:${c}"></i>${t}</span>`).join("") +
+    (tilt ? `<div class="note" style="margin-top:6px">3D: высота по правилам застройки, а где она не задана - условный объём по плотности.</div>` : "");
+}
+
+const map = new maplibregl.Map({container: "map", style: baseStyle, center: [37.702, 55.717], zoom: 14, pitch: 58, bearing: -20, maxZoom: 19, minZoom: 8.5, attributionControl: {compact: true}});
+map.addControl(new maplibregl.NavigationControl({visualizePitch: true}), "bottom-right");
+
+function addLayers() {
+  if (map.getSource("pzz")) return;
+  const empty = {type:"FeatureCollection", features: []};
+  map.addSource("pzz", {type:"geojson", data: {type:"FeatureCollection", features: pzz}});
+  for (const n of ["plan","decisions","objects"]) map.addSource(n, {type:"geojson", data: store[n] || empty});
+  map.addSource("pick", {type:"geojson", data: empty});
+  map.addLayer({id:"pzz-fill", type:"fill", source:"pzz", paint:{"fill-color": color(), "fill-opacity": 0.45}});
+  map.addLayer({id:"pzz-line", type:"line", source:"pzz", paint:{"line-color": color(), "line-width": 0.8, "line-opacity": 0.9}});
+  map.addLayer({id:"pzz-3d", type:"fill-extrusion", source:"pzz", filter:["any",["has","h"],["has","d"]], layout:{visibility:"none"},
+    paint:{"fill-extrusion-color": color(), "fill-extrusion-height": ["case",["has","h"],["get","h"],["*",["get","d"],2]], "fill-extrusion-opacity": 0.72}});
+  map.addLayer({id:"plan-fill", type:"fill", source:"plan", paint:{"fill-color":"#ffb800", "fill-opacity":["interpolate",["linear"],["zoom"],11,0.28,14,0.05]}});
+  map.addLayer({id:"plan-line", type:"line", source:"plan", paint:{"line-color":"#ffb800", "line-width":2, "line-dasharray":[2,1.5]}});
+  map.addLayer({id:"decisions-fill", type:"fill", source:"decisions", paint:{"fill-color":"#ff4d6d", "fill-opacity":["interpolate",["linear"],["zoom"],11,0.45,14,0.06]}});
+  map.addLayer({id:"decisions-line", type:"line", source:"decisions", paint:{"line-color":"#ff4d6d", "line-width":2.6}});
+  map.addLayer({id:"objects-fill", type:"fill", source:"objects", filter:["all",["==",["get","form"],"private"],["==",["get","kind"],"Участок"]], minzoom:12,
+    paint:{"fill-color":"#34d399", "fill-opacity":0.35}});
+  map.addLayer({id:"objects-line", type:"line", source:"objects", filter:["all",["==",["get","form"],"private"],["==",["get","kind"],"Участок"]], minzoom:12,
+    paint:{"line-color":"#34d399", "line-width":1.8}});
+  map.addLayer({id:"pick-line", type:"line", source:"pick", paint:{"line-color": "#ffffff", "line-width":3}});
+  apply();
+}
+map.on("style.load", addLayers);
+
+function apply() {
+  if (!map.getLayer("pzz-fill")) return;
+  const vis = (id, v) => map.setLayoutProperty(id, "visibility", v ? "visible" : "none");
+  vis("pzz-fill", on.pzz); vis("pzz-line", on.pzz && !tilt); vis("pzz-3d", on.pzz && tilt);
+  for (const n of ["plan","decisions","objects"]) { vis(n + "-fill", on[n]); vis(n + "-line", on[n]); }
+  map.setPaintProperty("pzz-fill","fill-color",color()); map.setPaintProperty("pzz-line","line-color",color());
+  map.setPaintProperty("pzz-3d","fill-extrusion-color",color());
+  map.setPaintProperty("pick-line","line-color", light ? "#0b0f18" : "#ffffff");
+  legend();
+}
+
+let loading = Promise.resolve();
+function loadCells() { return loading = loading.then(readCells); }
+async function readCells() {
+  if (!meta) return;
+  const near = map.getZoom() >= 13;
+  $("#hint").style.display = near || innerWidth <= 760 ? "none" : "block";
+  if (!near) return;
+  const b = map.getBounds(), sx = meta.step, sy = meta.step / 2, want = [];
+  for (let i = Math.floor(b.getWest()/sx) - 1; i <= Math.floor(b.getEast()/sx) + 1; i++)
+    for (let j = Math.floor(b.getSouth()/sy) - 1; j <= Math.floor(b.getNorth()/sy) + 1; j++) {
+      const k = i + "_" + j;
+      if (!cells.has(k) && meta.set.has(k)) { cells.add(k); want.push(k); }
+    }
+  if (!want.length) return;
+  const got = await Promise.all(want.slice(0, 160).map(k => fetch(`cells/${k}.json`).then(r => r.json()).catch(() => { cells.delete(k); return []; })));
+  for (const list of got) for (const f of list) { f.properties.g = code(f.properties.v); pzz.push(f); }
+  map.getSource("pzz")?.setData({type:"FeatureCollection", features: pzz});
+}
+map.on("moveend", () => loadCells());
+
+function inside(pt, geom) {
+  const ring = r => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const [xi,yi] = r[i], [xj,yj] = r[j];
+    if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) c = !c; } return c; };
+  const poly = p => ring(p[0]) && !p.slice(1).some(ring);
+  return geom.type === "Polygon" ? poly(geom.coordinates) : geom.type === "MultiPolygon" && geom.coordinates.some(poly);
+}
+const at = (pt, list) => (list || []).filter(f => inside(pt, f.geometry));
+
+function param(p, k, raw, unit) {
+  if (p[k] !== undefined && p[k] !== null) return `<b>${fmt(p[k])}</b><span>${unit}</span>`;
+  const t = String(p[raw] || "").trim();
+  return `<b>${t === "Ф" ? "факт" : t === "0" ? "0" : "-"}</b><span>${unit}</span>`;
+}
+
+function calcBlock(area) {
+  return `<div class="block"><h3>Расчёт по участку</h3><label class="note">Площадь участка, м²<input id="area" class="num" type="number" min="1" inputmode="numeric" value="${area || ""}" placeholder="например 5000"></label><div id="calc"></div></div>`;
+}
+function bindCalc(p) {
+  const input = $("#area"); if (!input) return;
+  const run = () => {
+    const a = +input.value;
+    if (!(a > 0)) { $("#calc").innerHTML = `<div class="note">Введите площадь: в этой точке она неизвестна.</div>`; return; }
+    const total = p.d ? a * p.d / 10 : 0, foot = p.p ? a * p.p / 100 : 0;
+    const byHeight = p.h ? Math.max(1, Math.floor(p.h / 3.3)) : 0, byArea = total && foot ? Math.max(1, Math.round(total / foot)) : 0;
+    const floors = byHeight && byArea ? Math.min(byHeight, byArea) : byHeight || byArea;
+    const row = (name, val) => `<div class="calc"><span>${name}</span><b>${val}</b></div>`;
+    $("#calc").innerHTML = (total ? row("Всего площадей", "до " + fmt(Math.round(total)) + " м²") : "") +
+      (foot ? row("Пятно застройки", "до " + fmt(Math.round(foot)) + " м²") : "") +
+      (floors ? row("Этажей", "около " + floors) : "") +
+      (p.h ? row("Высота", "до " + fmt(p.h) + " м") : "") +
+      `<div class="note" style="margin-top:6px">Оценка по правилам застройки${byHeight ? ", этаж принят 3,3 м" : ""}. Не разрешение: проверяется по ГПЗУ.</div>`;
+  };
+  input.addEventListener("input", run); run();
+}
+
+function show(lngLat, obj) {
+  const pt = [lngLat.lng, lngLat.lat];
+  const zone = at(pt, pzz)[0], dec = at(pt, store.decisions?.features), plan = at(pt, store.plan?.features);
+  const object = obj || at(pt, store.objects?.features).sort((a,b) => (a.properties.area||1e12) - (b.properties.area||1e12))[0];
+  const p = zone?.properties || {}, o = object?.properties;
+  let h = `<h2>${esc(o ? o.address : "Выбранная точка")}</h2><div class="note">${o ? esc(o.kind) + " · " + esc(o.kn) + (o.area ? " · " + fmt(o.area) + " м²" : "") : pt[1].toFixed(5) + ", " + pt[0].toFixed(5)}</div><div style="margin-top:10px">`;
+  h += dec.length ? `<span class="tag hot">Есть решение о КРТ</span>` : plan.length ? `<span class="tag warn">КРТ предусмотрена</span>` : `<span class="tag ok">Решения о КРТ не найдено</span>`;
+  if (o?.form === "private") h += `<span class="tag ok">Частная собственность</span>`;
+  h += `</div>`;
+  if (zone) {
+    h += `<div class="stats"><div class="stat">${param(p,"h","hs","высота, м")}</div><div class="stat">${param(p,"d","ds","тыс. м²/га")}</div><div class="stat">${param(p,"p","ps","% застройки")}</div></div>`;
+    if (p.d || p.p || p.h) h += calcBlock(o?.kind === "Участок" ? o.area : "");
+    const codes = [...new Set(String(p.v || "").match(/\d{1,2}(?:\.\d+)+/g) || [])];
+    h += `<div class="block"><h3>Что разрешено размещать</h3>`;
+    h += codes.length ? uses(codes)
+      : String(p.v).trim() === "Ф" ? `<span class="tag">По фактическому использованию</span><div class="note">Новое строительство правилами не задано: сначала нужно изменение ПЗЗ или решение о КРТ.</div>` : `<span class="note">Не указано в слое</span>`;
+    if (p.info) h += `<div class="note" style="margin-top:6px">${esc(p.info)}</div>`;
+    h += `<div class="note" style="margin-top:8px">Зона ${esc(p.zn || "-")}${p.zd ? ", " + esc(p.zd) : ""}${p.sn ? "<br>Подзона " + esc(p.sn) + ", " + esc(p.sd) : ""}</div></div>`;
+  } else {
+    h += `<div class="block note">${map.getZoom() < 13 ? "Приблизьте карту, чтобы загрузить правила застройки." : "Зона правил застройки в этой точке не найдена."}</div>`;
+  }
+  for (const f of dec) h += `<div class="block"><h3>Решение о КРТ</h3>${esc(f.properties.title)}<div class="note">${esc(f.properties.district)} · ${esc(f.properties.on)} · ${fmt(f.properties.ha)} га</div><a href="${esc(f.properties.url)}" target="_blank" rel="noopener">Открыть постановление</a></div>`;
+  if (!dec.length && o?.project) h += `<div class="block"><h3>В перечне решения о КРТ</h3>${esc(o.project)}<br><a href="${esc(o.url)}" target="_blank" rel="noopener">Открыть постановление</a></div>`;
+  for (const f of plan) h += `<div class="block"><h3>КРТ предусмотрена · зона № ${f.properties.num}</h3><div class="note">${esc(f.properties.district)} · ${fmt(f.properties.ha)} га · ${esc(f.properties.pzz)}</div>${f.properties.spp ? "Объём застройки по городу: <b>" + fmt(f.properties.spp) + " м²</b>" : ""}<div class="note">Это не решение о КРТ: перечня участков у зоны нет.</div></div>`;
+  h += `<div class="block"><a href="https://nspd.gov.ru/map?query=${encodeURIComponent(o?.kn || pt[1] + " " + pt[0])}" target="_blank" rel="noopener">Открыть в НСПД</a> · <a href="https://yandex.ru/maps/?pt=${pt[0]},${pt[1]}&z=18&l=sat,skl" target="_blank" rel="noopener">Спутник и панорамы</a></div>`;
+  $("#body").innerHTML = h; $("#card").style.display = "block"; $("#top").classList.add("mini");
+  bindCalc(p);
+  map.getSource("pick").setData({type:"FeatureCollection", features: [object || zone].filter(Boolean)});
+}
+map.on("click", e => show(e.lngLat));
+$("#close").onclick = () => { $("#card").style.display = "none"; $("#top").classList.remove("mini"); map.getSource("pick").setData({type:"FeatureCollection",features:[]}); };
+
+function center(g) {
+  const r = g.type === "Polygon" ? g.coordinates[0] : g.coordinates[0][0];
+  const xs = r.map(p => p[0]), ys = r.map(p => p[1]);
+  return {lng: (Math.min(...xs) + Math.max(...xs)) / 2, lat: (Math.min(...ys) + Math.max(...ys)) / 2};
+}
+function go(c, obj) {
+  $("#found").innerHTML = "";
+  map.once("moveend", async () => { await loadCells(); show(c, obj); });
+  map.flyTo({center: [c.lng, c.lat], zoom: 16.5, speed: 1.6});
+}
+const norm = s => String(s).toLowerCase().replace(/ё/g,"е").replace(/(улица|ул\.|дом|д\.|строение|стр\.|,|\.)/g," ").replace(/\s+/g," ").trim();
+async function search() {
+  const q = $("#q").value.trim(); if (!q) return;
+  const words = norm(q).split(" ");
+  const hits = (store.objects?.features || []).filter(f => {
+    const t = " " + norm(f.properties.address + " " + f.properties.kn) + " ";
+    return words.every(w => /^\d+$/.test(w) ? t.includes(" " + w + " ") : t.includes(w));
+  }).slice(0, 8);
+  let places = [];
+  if (!/^\d{2}:\d{2}:/.test(q))
+    places = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=4&countrycodes=ru&viewbox=36.8,56.05,38.0,55.1&bounded=1&q=" + encodeURIComponent(q)).then(r => r.json()).catch(() => []);
+  const list = [...hits.map(f => ({title: f.properties.address, sub: f.properties.kn + " · в перечне КРТ", c: center(f.geometry), f})),
+                ...places.map(p => ({title: p.display_name.split(",").slice(0,4).join(", "), sub: "адрес на карте", c: {lng:+p.lon, lat:+p.lat}}))];
+  $("#found").innerHTML = list.length ? list.map((x,i) => `<button data-i="${i}">${esc(x.title)}<small>${esc(x.sub)}</small></button>`).join("") : `<div class="note" style="padding:8px">Ничего не найдено</div>`;
+  $("#found").onclick = e => { const b = e.target.closest("button"); if (b) go(list[b.dataset.i].c, list[b.dataset.i].f); };
+  if (list.length === 1) go(list[0].c, list[0].f);
+}
+$("#q").addEventListener("keydown", e => { if (e.key === "Enter") search(); });
+
+$("#menu").onclick = () => $("#menu").setAttribute("aria-expanded", $("#top").classList.toggle("open"));
+$("#modes").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "b3d") { tilt = !tilt; b.classList.toggle("on", tilt); map.easeTo({pitch: tilt ? 58 : 0, bearing: tilt ? -20 : 0, duration: 900}); }
+  else if (b.id === "bsat") { light = !light; b.classList.toggle("on", !light); for (const [k,v] of Object.entries(light ? PAINT.light : PAINT.dark)) map.setPaintProperty("base", k, v); }
+  else { mode = b.dataset.mode; document.querySelectorAll("[data-mode]").forEach(x => x.classList.toggle("on", x === b)); }
+  apply();
+};
+$("#layers").onclick = e => { const b = e.target.closest("button"); if (!b) return; on[b.dataset.l] = !on[b.dataset.l]; b.classList.toggle("on", on[b.dataset.l]); apply(); };
+
+(async () => {
+  meta = await fetch("meta.json").then(r => r.json()); meta.set = new Set(meta.cells);
+  $("#sub").textContent = `${fmt(meta.pzz)} участков правил застройки · ${fmt(meta.decisions)} решений о КРТ · ${fmt(meta.plan)} зон «КРТ предусмотрена»`;
+  legend(); loadCells();
+  for (const n of ["plan","decisions","objects"]) fetch(n + ".geojson").then(r => r.json()).then(d => { store[n] = d; map.getSource(n)?.setData(d); });
+})();
+</script>
+</body>
+</html>
