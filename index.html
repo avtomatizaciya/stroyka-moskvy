@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>Москва: что где можно строить</title>
+<title>КРТ в Москве: где, чьё, есть ли контакты</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <style>
@@ -17,6 +17,8 @@ body{font:14px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif;color:var(--te
 h1{font-size:19px;letter-spacing:-.2px}
 #what{font-size:12px;margin:0 0 10px;line-height:1.4}#what i{font-style:normal;font-weight:600}
 #menu{display:none}
+label{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:13px;cursor:pointer}label input{width:17px;height:17px;accent-color:var(--acc);flex:none}label i{width:11px;height:11px;border-radius:3px;flex:none}
+#top{max-height:calc(100% - 32px);overflow:auto}#count{color:var(--text)}
 #sub{color:var(--dim);font-size:12px;margin:2px 0 12px}
 #q{width:100%;padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--text);font-size:14px;outline:none}
 #q:focus{border-color:var(--acc)}
@@ -28,7 +30,7 @@ h1{font-size:19px;letter-spacing:-.2px}
 .chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .chip i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
 .cap{color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.8px;margin-top:14px}
-#legend{position:absolute;left:16px;bottom:30px;padding:12px 14px;z-index:2;max-width:380px}
+#legend{position:absolute;left:412px;bottom:30px;padding:12px 14px;z-index:2;max-width:380px}
 #legend b{font-size:12px}
 #legend span{display:inline-flex;align-items:center;margin:6px 12px 0 0;font-size:12px;color:var(--dim)}
 #legend i{width:12px;height:12px;border-radius:4px;margin-right:6px}
@@ -47,6 +49,7 @@ h1{font-size:19px;letter-spacing:-.2px}
 a{color:#8fb0ff}
 .num{display:block;width:100%;margin:4px 0 8px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--text);font:inherit;font-size:15px;outline:none}
 .calc{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)}.calc span{color:var(--dim)}.calc b{font-size:16px}
+.own{font-size:13px;margin:6px 0}
 .note{color:var(--dim);font-size:12px}
 .verdict{display:block;font-size:15px;font-weight:600;padding:9px 12px;border-radius:10px;margin-bottom:8px;background:rgba(255,255,255,.07)}
 #hint{position:absolute;left:50%;transform:translateX(-50%);bottom:30px;padding:9px 16px;z-index:2;font-size:13px}
@@ -55,12 +58,11 @@ a{color:#8fb0ff}
  #top{left:8px;right:8px;top:8px;width:auto;padding:12px}
  h1{font-size:16px}#sub{display:none}
  #menu{display:inline-block;margin:8px 0}
- #top .more{display:none}#top.open .more{display:block}
+ #top{max-height:calc(100% - 16px)}#top .more{display:none}#top.open .more{display:block}
  #found{max-height:40vh}
  #top.mini .more,#top.mini #menu{display:none}
  #card{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:62%}
  #legend,#hint{display:none}
- #top.open~#legend{display:block;left:8px;right:8px;bottom:24px;max-width:none}
  #card{max-height:46%!important}
  #top.mini #what{display:none}
 }
@@ -70,32 +72,33 @@ a{color:#8fb0ff}
 <div id="map"></div>
 
 <div id="top" class="glass">
-  <h1>Москва: что где можно строить</h1><button id="menu" class="chip" aria-expanded="false">Слои и цвета</button>
+  <h1>КРТ в Москве</h1><button id="menu" class="chip" aria-expanded="false">Слои и отборы</button>
   <div id="sub">Загрузка...</div>
-  <p id="what">Объёмы - <b>не дома</b>, а сколько разрешено построить. КРТ - это <i style="color:#ff4d6d">красный</i> контур (решение принято) и <i style="color:#ffb800">жёлтый пунктир</i> (предусмотрена).</p>
   <input id="q" placeholder="Адрес или кадастровый номер, затем Enter" autocomplete="off">
   <div id="found"></div>
   <div class="more">
-    <div class="cap">3D-объёмы показывать</div>
-    <div class="row" id="scope">
-      <button class="chip on" data-s="krt">Только в КРТ</button>
-      <button class="chip" data-s="home">Где можно жильё</button>
-      <button class="chip" data-s="all">По всей Москве</button>
-    </div>
-    <div class="cap">Раскрасить по</div>
-    <div class="row" id="modes">
-      <button class="chip" data-mode="h">Высоте</button>
-      <button class="chip" data-mode="d">Плотности</button>
-      <button class="chip on" data-mode="v">Назначению</button>
-      <button class="chip on" id="b3d">3D</button>
-      <button class="chip on" id="bsat">Тёмная карта</button>
-    </div>
-    <div class="cap">Слои</div>
-    <div class="row" id="layers">
-      <button class="chip on" data-l="pzz">Правила застройки</button>
-      <button class="chip on" data-l="decisions"><i style="background:#ff4d6d"></i>Решения о КРТ</button>
-      <button class="chip on" data-l="plan"><i style="background:#ffb800"></i>КРТ предусмотрена</button>
-      <button class="chip on" data-l="objects"><i style="background:#f472b6"></i>Частные участки в КРТ</button>
+    <div class="cap">КРТ</div>
+    <label><input type="checkbox" data-l="decisions" checked><i style="background:#ff4d6d"></i>Решение принято</label>
+    <label><input type="checkbox" data-l="plan" checked><i style="background:#ffb800"></i>Предположительно (предусмотрена)</label>
+    <div class="cap">Участки и здания из решений <b id="count"></b></div>
+    <label><input type="checkbox" data-f="land" checked>Участки</label>
+    <label><input type="checkbox" data-f="house" checked>Здания и помещения</label>
+    <div class="cap">Красить их по</div>
+    <div class="row" id="paint"><button class="chip on" data-p="form">Собственности</button><button class="chip" data-p="c">Контактам</button></div>
+    <div class="cap">Собственность</div>
+    <label><input type="checkbox" data-f="private" checked><i style="background:#34d399"></i>Частная</label>
+    <label><input type="checkbox" data-f="state" checked><i style="background:#3b82f6"></i>Государственная (город, РФ)</label>
+    <label><input type="checkbox" data-f="mixed" checked><i style="background:#c084fc"></i>Смешанная</label>
+    <label><input type="checkbox" data-f="unknown" checked><i style="background:#cbd5e1"></i>Нет сведений</label>
+    <div class="cap">Контакты</div>
+    <label><input type="checkbox" data-f="co" checked>Есть у правообладателя</label>
+    <label><input type="checkbox" data-f="cn" checked>Нет контактов</label>
+    <div class="cap">Справочно</div>
+    <label><input type="checkbox" data-l="pzz">Правила застройки: что разрешено (ПЗЗ)</label>
+    <label><input type="checkbox" id="dark" checked>Тёмная карта</label>
+    <div id="ref" hidden>
+      <div class="row" id="scope"><button class="chip on" data-s="krt">Только в КРТ</button><button class="chip" data-s="home">Где можно жильё</button><button class="chip" data-s="all">Вся Москва</button></div>
+      <div class="row" id="modes"><button class="chip" data-mode="h">Высота</button><button class="chip" data-mode="d">Плотность</button><button class="chip on" data-mode="v">Назначение</button><button class="chip" id="b3d">3D</button></div>
     </div>
   </div>
 </div>
@@ -135,8 +138,17 @@ function uses(codes) {
   return Object.keys(groups).sort((a,b) => rank(a) - rank(b))
     .map(g => `<div class="use"><i style="background:${VC[g] || "#6b7280"}"></i><div><b>${VRI[g] || "Иное"}</b><div class="note">${[...groups[g]].join(", ")}</div></div></div>`).join("");
 }
-let scope = "krt", picked = null, marker = null, mode = "v", tilt = true, light = false, meta, cells = new Set(), pzz = [], store = {};
-const on = {pzz:true, decisions:true, plan:true, objects:true};
+let scope = "krt", picked = null, marker = null, mode = "v", tilt = false, light = false, paint = "form", meta, cells = new Set(), pzz = [], store = {};
+const on = {pzz:false, decisions:true, plan:true};
+const show_ = {land:true, house:true, private:true, state:true, mixed:true, unknown:true, co:true, cn:true};
+const FORMC = {private:"#34d399", state:"#3b82f6", mixed:"#c084fc", unknown:"#cbd5e1"};
+const CONTC = {o:"#34d399", n:"#94a3b8"};
+const FORMT = {private:"Частная", city:"Город Москва", federal:"Российская Федерация", state:"Государственная", mixed:"Смешанная", unknown:"Нет сведений"};
+const CONTT = {o:"Есть контакт правообладателя", n:"Контактов нет"};
+const stateForm = ["match", ["get","form"], ["city","federal"], "state", ["get","form"]];
+const objColor = () => paint === "form" ? ["match", stateForm, ...Object.entries(FORMC).flat(), "#cbd5e1"] : ["match", ["get","c"], ...Object.entries(CONTC).flat(), "#94a3b8"];
+const objKey = p => ({land: p.kind === "Участок", form: p.form === "city" || p.form === "federal" ? "state" : p.form, c: "c" + p.c});
+const visible = p => { const k = objKey(p); return show_[k.land ? "land" : "house"] && show_[k.form] && show_[k.c]; };
 const code = v => {   // главная группа: жильё, если разрешено; иначе самая частая
   const list = String(v || "").match(/\d{1,2}(?:\.\d+)+/g) || [];
   if (!list.length) return String(v || "").trim() === "Ф" ? "F" : "";
@@ -155,17 +167,26 @@ const color = () => {
   return ["case", ["has", mode], ["step", ["get", mode], s[0][1], ...s.slice(1).flatMap(x => [x[0] + 0.001, x[1]])], "#475569"];
 };
 
-function legend() {
-  const items = mode === "v" ? Object.entries(VC).map(([k,c]) => [c, VRI[k]]) : (mode === "h" ? HS : DS).map(x => [x[1], x[2]]);
-  if (mode === "v") items.push(["#2dd4bf", "Смешанное, без жилья"]);
-  items.push(["#475569", mode === "v" ? "по факту" : "по факту / не задано"]);
-  $("#legend").innerHTML = `<b>${mode === "h" ? "Предельная высота" : mode === "d" ? "Предельная плотность, тыс. м² на га" : "Разрешённое назначение"}</b><br>` +
-    items.map(([c,t]) => `<span><i style="background:${c}"></i>${t}</span>`).join("") +
-    `<br><span><i style="border:2px solid #ff4d6d"></i>решение о КРТ</span><span><i style="border:2px dashed #ffb800"></i>КРТ предусмотрена</span>` +
-    (tilt ? `<div class="note" style="margin-top:6px">Объём - разрешённый, не существующее здание. Высота по правилам, а где не задана - условная по плотности.</div>` : "");
+function drawObjects() {
+  const all = store.objects?.features || [], list = all.filter(f => visible(f.properties));
+  map.getSource("objects")?.setData({type:"FeatureCollection", features: list});
+  $("#count").textContent = all.length ? `${fmt(list.length)} из ${fmt(all.length)}` : "загружаю…";
+  for (const [id, prop] of [["objects-fill","fill-color"],["objects-line","line-color"],["objects-dot","circle-color"]]) if (map.getLayer(id)) map.setPaintProperty(id, prop, objColor());
 }
 
-const map = new maplibregl.Map({container: "map", style: baseStyle, center: [37.702, 55.717], zoom: 14, pitch: 58, bearing: -20, maxZoom: 19, minZoom: 8.5, attributionControl: {compact: true}});
+function legend() {
+  const dots = paint === "form" ? [[FORMC.private,"частная"],[FORMC.state,"государственная"],[FORMC.mixed,"смешанная"],[FORMC.unknown,"нет сведений"]]
+    : [[CONTC.o,"есть контакт правообладателя"],[CONTC.n,"контактов нет"]];
+  const chips = list => list.map(([c,t]) => `<span><i style="background:${c}"></i>${t}</span>`).join("");
+  let h = `<b>КРТ</b><br>` + chips([["#ff4d6d","решение принято"],["#ffb800","предположительно"]]) + `<br><b>Участки и здания</b><br>` + chips(dots);
+  if (on.pzz) {
+    const items = mode === "v" ? Object.entries(VC).map(([k,c]) => [c, VRI[k]]).concat([["#2dd4bf","Смешанное, без жилья"]]) : (mode === "h" ? HS : DS).map(x => [x[1], x[2]]);
+    h += `<br><b>${mode === "h" ? "Предельная высота" : mode === "d" ? "Плотность, тыс. м² на га" : "Разрешённое назначение"}</b><br>` + chips(items) + (tilt ? `<div class="note">Объём - разрешённый, это не существующее здание.</div>` : "");
+  }
+  $("#legend").innerHTML = h;
+}
+
+const map = new maplibregl.Map({container: "map", style: baseStyle, center: [37.64, 55.74], zoom: 10.6, maxZoom: 19, minZoom: 8.5, attributionControl: {compact: true}});
 map.addControl(new maplibregl.NavigationControl({visualizePitch: true}), "bottom-right");
 
 function addLayers() {
@@ -179,15 +200,16 @@ function addLayers() {
   map.addLayer({id:"pzz-3d", type:"fill-extrusion", source:"pzz", filter: volFilter(), layout:{visibility:"none"},
     paint:{"fill-extrusion-color": color(), "fill-extrusion-height": HEIGHT, "fill-extrusion-opacity": 0.72}});
   map.addLayer({id:"pick-3d", type:"fill-extrusion", source:"pick", filter:["any",["has","h"],["has","d"]], layout:{visibility:"none"}, paint:{"fill-extrusion-color":"#ffffff", "fill-extrusion-height":["+", HEIGHT, 1], "fill-extrusion-opacity":0.95}});
-  map.addLayer({id:"plan-fill", type:"fill", source:"plan", paint:{"fill-color":"#ffb800", "fill-opacity":["interpolate",["linear"],["zoom"],11,0.08,14,0.05]}});
-  map.addLayer({id:"plan-line", type:"line", source:"plan", paint:{"line-color":"#ffb800", "line-width":2, "line-dasharray":[2,1.5], "line-opacity":["interpolate",["linear"],["zoom"],11,0.25,14,0.9]}});
+  map.addLayer({id:"plan-fill", type:"fill", source:"plan", paint:{"fill-color":"#ffb800", "fill-opacity":["interpolate",["linear"],["zoom"],11,0.28,15,0.08]}});
+  map.addLayer({id:"plan-line", type:"line", source:"plan", paint:{"line-color":"#ffb800", "line-width":2, "line-dasharray":[2,1.5], "line-opacity":0.9}});
   map.addLayer({id:"decisions-fill", type:"fill", source:"decisions", paint:{"fill-color":"#ff4d6d", "fill-opacity":["interpolate",["linear"],["zoom"],11,0.45,14,0.06]}});
-  map.addLayer({id:"decisions-line", type:"line", source:"decisions", paint:{"line-color":"#ff4d6d", "line-width":2.6}});
-  map.addLayer({id:"objects-fill", type:"fill", source:"objects", filter:["all",["==",["get","form"],"private"],["==",["get","kind"],"Участок"]], minzoom:12,
-    paint:{"fill-color":"#f472b6", "fill-opacity":0.35}});
-  map.addLayer({id:"objects-line", type:"line", source:"objects", filter:["all",["==",["get","form"],"private"],["==",["get","kind"],"Участок"]], minzoom:12,
-    paint:{"line-color":"#f472b6", "line-width":1.8}});
+  map.addLayer({id:"decisions-line", type:"line", source:"decisions", paint:{"line-color":"#ff4d6d", "line-width":["interpolate",["linear"],["zoom"],10,4,14,3]}});
+  map.addLayer({id:"objects-fill", type:"fill", source:"objects", filter:["==",["geometry-type"],"Polygon"], paint:{"fill-color": objColor(), "fill-opacity":0.55}});
+  map.addLayer({id:"objects-line", type:"line", source:"objects", filter:["==",["geometry-type"],"Polygon"], paint:{"line-color": objColor(), "line-width":1.4}});
+  map.addLayer({id:"objects-dot", type:"circle", source:"objects", filter:["==",["geometry-type"],"Point"],
+    paint:{"circle-color": objColor(), "circle-radius":["interpolate",["linear"],["zoom"],10,1.6,13,3.5,17,7], "circle-stroke-color":"#0b0f18", "circle-stroke-width":["interpolate",["linear"],["zoom"],12,0,15,1.2]}});
   map.addLayer({id:"pick-line", type:"line", source:"pick", paint:{"line-color": "#ffffff", "line-width":3}});
+  map.moveLayer("decisions-line");
   apply();
 }
 map.on("style.load", addLayers);
@@ -196,7 +218,8 @@ function apply() {
   if (!map.getLayer("pzz-fill")) return;
   const vis = (id, v) => map.setLayoutProperty(id, "visibility", v ? "visible" : "none");
   vis("pzz-fill", on.pzz); vis("pzz-line", on.pzz && !tilt); vis("pzz-3d", on.pzz && tilt);
-  for (const n of ["plan","decisions","objects"]) { vis(n + "-fill", on[n]); vis(n + "-line", on[n]); }
+  for (const n of ["plan","decisions"]) { vis(n + "-fill", on[n]); vis(n + "-line", on[n]); }
+  drawObjects();
   map.setPaintProperty("pzz-fill","fill-color",color()); map.setPaintProperty("pzz-line","line-color",color());
   map.setPaintProperty("pzz-3d","fill-extrusion-color",color());
   map.setPaintProperty("pick-line","line-color", light ? "#0b0f18" : "#ffffff");
@@ -206,7 +229,7 @@ function apply() {
   legend();
 }
 
-const HINT = "Нажмите на участок или введите адрес: что там разрешено строить";
+const HINT = "Нажмите на участок или введите адрес";
 const redraw = () => map.getSource("pzz")?.setData({type:"FeatureCollection", features: pzz});
 function spot(g) {   // точка гарантированно внутри контура
   const r = (g.type === "Polygon" ? g.coordinates : g.coordinates[0])[0];
@@ -229,8 +252,8 @@ function loadCells() { return loading = loading.then(readCells); }
 async function readCells() {
   if (!meta) return;
   const near = map.getZoom() >= 13;
-  if (!near) $("#hint").textContent = "Приблизьте карту, чтобы увидеть участки";
-  $("#hint").style.display = innerWidth <= 760 && near ? "none" : "block";
+  $("#hint").textContent = HINT;
+  $("#hint").style.display = "none";
   if (!near) return;
   const b = map.getBounds(), sx = meta.step, sy = meta.step / 2, want = [];
   for (let i = Math.floor(b.getWest()/sx) - 1; i <= Math.floor(b.getEast()/sx) + 1; i++)
@@ -240,7 +263,6 @@ async function readCells() {
     }
   // сначала центр экрана, частями: на телефоне участки видны сразу, а не после всей пачки
   const c = map.getCenter(), dist = k => { const [i,j] = k.split("_"); return (((+i + .5)*sx - c.lng)*.57)**2 + ((+j + .5)*sy - c.lat)**2; };
-  if (want.length) { $("#hint").textContent = "Загружаю участки…"; $("#hint").style.display = "block"; }
   const take = want.sort((a,b) => dist(a) - dist(b)).slice(0, innerWidth <= 760 ? 48 : 160);
   for (let n = 0; n < take.length; n += 12) {
     const part = take.slice(n, n + 12); part.forEach(k => cells.add(k));
@@ -296,11 +318,13 @@ function show(lngLat, obj, hit, title) {
   const pt = [lngLat.lng, lngLat.lat];
   const zone = hit || at(pt, pzz)[0], dec = at(pt, store.decisions?.features), plan = at(pt, store.plan?.features);
   const near = (store.objects?.features || []).find(f => f.geometry.type === "Point" && Math.hypot((f.geometry.coordinates[0]-pt[0])*62700, (f.geometry.coordinates[1]-pt[1])*111320) < 15);
-  const object = obj === false ? null : obj || at(pt, store.objects?.features).sort((a,b) => (a.properties.area||1e12) - (b.properties.area||1e12))[0] || near || null;
+  const shown = (store.objects?.features || []).filter(f => visible(f.properties));
+  const object = obj === false ? null : obj || at(pt, shown).sort((a,b) => (a.properties.area||1e12) - (b.properties.area||1e12))[0] || near || null;
   const p = zone?.properties || {}, o = object?.properties;
   let h = `<h2>${esc(o ? o.address : title || "Участок по правилам застройки")}</h2><div class="note">${o ? esc(o.kind) + " · " + esc(o.kn) + (o.area ? " · " + fmt(o.area) + " м²" : "") : pt[1].toFixed(5) + ", " + pt[0].toFixed(5)}</div><div style="margin-top:10px">`;
   h += dec.length || o?.project ? `<div class="verdict hot">В решении о КРТ</div>` : plan.length ? `<div class="verdict warn">КРТ возможна: зона предусмотрена, решения нет</div>` : !store.plan || !store.decisions ? `<div class="verdict">Проверяю КРТ, откройте участок ещё раз через несколько секунд</div>` : `<div class="verdict">В опубликованных решениях о КРТ не нашли. Это не гарантия, данные на ${esc(meta.plan_on)}</div>`;
-  if (o?.form === "private") h += `<span class="tag ok">Частная собственность</span>`;
+  if (o) h += `<div class="own"><b>Собственность:</b> ${FORMT[o.form] || FORMT.unknown}<br><b>Контакты:</b> ${CONTT[o.c] || CONTT.n}${o.c === "n" ? "" : ' - <a href="https://avtomatizaciya.github.io/moscow-krt/index.html" target="_blank" rel="noopener">в закрытой карте, по коду доступа</a>'}</div>`;
+  else if (plan.length && !dec.length) h += `<div class="own note">Перечня участков у предположительной зоны нет, поэтому собственники и контакты по ней неизвестны.</div>`;
   h += `</div>`;
   if (zone) {
     const home = (String(p.v || "").match(/\d{1,2}(?:\.\d+)+/g) || []).some(c => /^2\.[0-6](\.|$)/.test(c));
@@ -331,6 +355,13 @@ function show(lngLat, obj, hit, title) {
 }
 map.on("click", e => {
   marker?.remove();
+  const box = [[e.point.x - 5, e.point.y - 5], [e.point.x + 5, e.point.y + 5]];
+  const hitObj = map.queryRenderedFeatures(box, {layers: ["objects-dot","objects-fill"].filter(id => map.getLayer(id))})[0];
+  if (hitObj) {
+    const obj = store.objects.features[hitObj.properties.i];
+    show(obj.geometry.type === "Point" ? center(obj.geometry) : e.lngLat, obj);
+    return;
+  }
   // сначала то, что видно под пальцем: крыша или стена объёма, а не земля за ним
   const roof = tilt && map.getLayer("pzz-3d") ? map.queryRenderedFeatures(e.point, {layers: ["pzz-3d"]})[0] : null;
   const f = roof || (map.getLayer("pzz-fill") ? map.queryRenderedFeatures(e.point, {layers: ["pzz-fill"]})[0] : null);
@@ -376,18 +407,26 @@ $("#menu").onclick = () => $("#menu").setAttribute("aria-expanded", $("#top").cl
 $("#modes").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.id === "b3d") { tilt = !tilt; b.classList.toggle("on", tilt); map.easeTo({pitch: tilt ? 58 : 0, bearing: tilt ? -20 : 0, duration: 900}); }
-  else if (b.id === "bsat") { light = !light; b.classList.toggle("on", !light); for (const [k,v] of Object.entries(light ? PAINT.light : PAINT.dark)) map.setPaintProperty("base", k, v); }
   else { mode = b.dataset.mode; document.querySelectorAll("[data-mode]").forEach(x => x.classList.toggle("on", x === b)); }
   apply();
 };
 $("#scope").onclick = e => { const b = e.target.closest("button"); if (!b) return; scope = b.dataset.s; document.querySelectorAll("[data-s]").forEach(x => x.classList.toggle("on", x === b)); apply(); };
-$("#layers").onclick = e => { const b = e.target.closest("button"); if (!b) return; on[b.dataset.l] = !on[b.dataset.l]; b.classList.toggle("on", on[b.dataset.l]); apply(); };
-
+$("#paint").onclick = e => { const b = e.target.closest("button"); if (!b) return; paint = b.dataset.p; document.querySelectorAll("[data-p]").forEach(x => x.classList.toggle("on", x === b)); apply(); };
+$("#top").addEventListener("change", e => {
+  const b = e.target;
+  if (b.id === "dark") { light = !b.checked; for (const [k,v] of Object.entries(light ? PAINT.light : PAINT.dark)) map.setPaintProperty("base", k, v); }
+  else if (b.dataset.f) show_[b.dataset.f] = b.checked;
+  else if (b.dataset.l) {
+    on[b.dataset.l] = b.checked;
+    if (b.dataset.l === "pzz") { $("#ref").hidden = !b.checked; if (!b.checked && tilt) $("#b3d").click(); }
+  }
+  apply();
+});
 (async () => {
   meta = await fetch("meta.json").then(r => r.json()); meta.set = new Set(meta.cells);
-  $("#sub").textContent = `${fmt(meta.pzz)} участков правил застройки · ${fmt(meta.decisions)} решений о КРТ (часть без контура на карте) · ${fmt(meta.plan)} зон «КРТ предусмотрена»`;
+  $("#sub").textContent = `${fmt(meta.decisions)} решений (часть без контура) · ${fmt(meta.plan)} предположительных зон · данные на ${meta.plan_on}`;
   legend(); loadCells();
-  for (const n of ["plan","decisions","objects"]) fetch(n + ".geojson").then(r => r.json()).then(d => { store[n] = d; map.getSource(n)?.setData(d); if (n !== "objects") { pzz.forEach(mark); redraw(); } });
+  for (const n of ["plan","decisions","objects"]) fetch(n + ".geojson").then(r => r.json()).then(d => { store[n] = d; if (n === "objects") { d.features.forEach((f,i) => f.properties.i = i); drawObjects(); } else { map.getSource(n)?.setData(d); pzz.forEach(mark); redraw(); } });
 })();
 </script>
 </body>
