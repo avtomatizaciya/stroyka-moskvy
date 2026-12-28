@@ -402,7 +402,7 @@ function show(lngLat, obj, hit, title) {
   map.getSource("pick").setData({type:"FeatureCollection", features: [zone, object].filter(Boolean)});
   apply();
   const phone = innerWidth <= 760;
-  map.easeTo({center: lngLat, padding: phone ? {top: 90, bottom: Math.round(innerHeight * .46), left: 0, right: 0} : {top: 0, bottom: 0, left: 0, right: 416}, duration: 600});
+  map.easeTo({center: lngLat, padding: phone ? {top: 90, bottom: Math.round(innerHeight * .46), left: 0, right: 0} : {top: 0, bottom: 0, left: $("#top").getBoundingClientRect().right, right: 416}, duration: 600});
 }
 const tip = new maplibregl.Popup({closeButton:false, closeOnClick:false, offset:10, className:"tip"});
 map.on("mousemove", "objects-dot", e => {
